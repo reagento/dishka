@@ -134,7 +134,9 @@ def combine_when(
 ) -> BaseMarker | None:
     if provider_when is None:
         return source_when
-    if source_when is None:
+    if source_when is None or (
+        isinstance(source_when, BoolMarker) and source_when.value
+    ):
         return provider_when
     return provider_when & source_when
 

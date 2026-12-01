@@ -359,3 +359,90 @@ def test_activate_in_provider_with_when_no_recursion():
 
     container = make_container(TestProvider())
     assert container.get(int) == 1
+
+
+@pytest.fixture(params=[
+    pytest.param((True, None, True), id="provider-active"),
+    pytest.param((False, None, False), id="provider-inactive"),
+    pytest.param((True, True, True), id="both-active"),
+    pytest.param((True, False, False), id="source-inactive"),
+    pytest.param((False, True, False), id="only-source-active"),
+])
+def instance_provider_conditions(request):
+    provider_active, source_active, expected_active = request.param
+    provider_when = Marker("provider")
+    source_when = Marker("source") if source_active is not None else None
+
+    default = Provider(scope=Scope.APP)
+    default.activate(lambda: provider_active, provider_when)
+    if source_when is not None:
+        default.activate(lambda: source_active, source_when)
+
+    conditional = Provider(scope=Scope.APP, when=provider_when)
+    return default, conditional, source_when, expected_active
+
+
+def test_instance_provide_inherits_provider_when(instance_provider_conditions):
+    default, conditional, when, active = instance_provider_conditions
+    default.provide(lambda: "default", provides=str)
+    conditional.provide(lambda: "conditional", provides=str, when=when)
+
+    container = make_container(default, conditional)
+    assert container.get(str) == ("conditional" if active else "default")
+
+
+def test_instance_provide_all_inherits_provider_when(
+    instance_provider_conditions,
+):
+    def get_text() -> str:
+        return "conditional"
+
+    def get_number() -> int:
+        return 1
+
+    default, conditional, when, active = instance_provider_conditions
+    default.provide(lambda: "default", provides=str)
+    default.provide(lambda: 0, provides=int)
+    conditional.provide_all(get_text, get_number, when=when)
+
+    container = make_container(default, conditional)
+    assert (container.get(str), container.get(int)) == (
+        ("conditional", 1) if active else ("default", 0)
+    )
+
+
+def test_instance_alias_inherits_provider_when(instance_provider_conditions):
+    default, conditional, when, active = instance_provider_conditions
+    default.provide(lambda: "aliased", provides=str)
+    default.provide(lambda: "default", provides=object)
+    conditional.alias(str, provides=object, when=when)
+
+    container = make_container(default, conditional)
+    assert container.get(object) == ("aliased" if active else "default")
+
+
+def test_instance_decorate_inherits_provider_when(
+    instance_provider_conditions,
+):
+    def wrap(value: str) -> str:
+        return f"decorated:{value}"
+
+    default, conditional, when, active = instance_provider_conditions
+    default.provide(lambda: "base", provides=str)
+    conditional.decorate(wrap, when=when)
+
+    container = make_container(default, conditional)
+    assert container.get(str) == ("decorated:base" if active else "base")
+
+
+def test_instance_override_keeps_fallback_when_provider_is_inactive():
+    marker = Marker("provider")
+    default = Provider(scope=Scope.APP)
+    default.activate(lambda: False, marker)
+    default.provide(lambda: "default", provides=str)
+
+    conditional = Provider(scope=Scope.APP, when=marker)
+    conditional.provide(lambda: "conditional", provides=str, override=True)
+
+    container = make_container(default, conditional)
+    assert container.get(str) == "default"

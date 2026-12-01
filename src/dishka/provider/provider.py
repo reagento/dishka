@@ -13,7 +13,7 @@ from dishka.dependency_source import (
     FactoryUnionMode,
 )
 from dishka.entities.component import DEFAULT_COMPONENT, Component
-from dishka.entities.marker import BaseMarker, Marker
+from dishka.entities.marker import BaseMarker, Marker, combine_when
 from dishka.entities.scope import BaseScope
 from .base_provider import BaseProvider, ProviderWrapper
 from .exceptions import (
@@ -35,6 +35,21 @@ def is_dependency_source(
     attribute: Any,
 ) -> TypeGuard[CompositeDependencySource]:
     return isinstance(attribute, CompositeDependencySource)
+
+
+def _with_provider_when(
+    source: DependencySource, when: BaseMarker | None,
+) -> DependencySource:
+    if when is None:
+        return source
+    if isinstance(source, (Factory, Alias)):
+        return source.replace(
+            when_active=combine_when(when, source.when_active),
+            when_override=combine_when(when, source.when_override),
+        )
+    if isinstance(source, Decorator):
+        return source.replace(when=combine_when(when, source.when))
+    return source
 
 
 class Provider(BaseProvider):
@@ -106,8 +121,10 @@ class Provider(BaseProvider):
     def _add_dependency_sources(
             self,
             sources: Sequence[DependencySource],
+            when: BaseMarker | None = None,
     ) -> None:
-        for source in sources:
+        for dependency_source in sources:
+            source = _with_provider_when(dependency_source, when)
             match source:
                 case Activator():
                     self.activators.append(source)
@@ -187,7 +204,7 @@ class Provider(BaseProvider):
             when=when,
             allow_static_evaluation=allow_static_evaluation,
         )
-        self._add_dependency_sources(composite.dependency_sources)
+        self._add_dependency_sources(composite.dependency_sources, self.when)
         return composite
 
     def provide_all(
@@ -211,7 +228,7 @@ class Provider(BaseProvider):
             when=when,
             allow_static_evaluation=allow_static_evaluation,
         )
-        self._add_dependency_sources(composite.dependency_sources)
+        self._add_dependency_sources(composite.dependency_sources, self.when)
         return composite
 
     def alias(
@@ -232,7 +249,7 @@ class Provider(BaseProvider):
             override=override,
             when=when,
         )
-        self._add_dependency_sources(composite.dependency_sources)
+        self._add_dependency_sources(composite.dependency_sources, self.when)
         return composite
 
     def decorate(
@@ -251,7 +268,7 @@ class Provider(BaseProvider):
             when=when,
             allow_static_evaluation=allow_static_evaluation,
         )
-        self._add_dependency_sources(composite.dependency_sources)
+        self._add_dependency_sources(composite.dependency_sources, self.when)
         return composite
 
     def to_component(self, component: Component) -> ProviderWrapper:

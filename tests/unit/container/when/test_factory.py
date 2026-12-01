@@ -58,6 +58,29 @@ def test_when_type_nested_scope(value: str):
         assert request_c.get(str) == value
 
 
+@pytest.mark.parametrize("request_first", [False, True], ids=[
+    "app-first",
+    "request-first",
+])
+def test_when_marker_is_shared_across_scopes(*, request_first: bool):
+    marker = Marker("active")
+    app_provider = Provider(scope=Scope.APP)
+    app_provider.activate(lambda: True, marker)
+    app_provider.provide(lambda: "app", provides=str, when=marker)
+
+    request_provider = Provider(scope=Scope.REQUEST)
+    request_provider.provide(lambda: 42, provides=int, when=marker)
+
+    providers = [app_provider, request_provider]
+    if request_first:
+        providers.reverse()
+
+    container = make_container(*providers)
+    assert container.get(str) == "app"
+    with container() as request_container:
+        assert request_container.get(int) == 42
+
+
 def test_when_dependencies():
     provider = Provider(scope=Scope.REQUEST)
     provider.provide(lambda: "a", provides=str, when=Marker("1"))

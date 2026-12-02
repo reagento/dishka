@@ -73,7 +73,7 @@ class ContainerMiddleware(TaskiqMiddleware):
         if container_id not in container_registry:
             return
 
-        await container_registry[container_id].close()
+        await container_registry[container_id].close(exception)
         del container_registry[container_id]
         del message.labels[CONTAINER_ID]
 

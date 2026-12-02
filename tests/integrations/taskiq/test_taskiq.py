@@ -116,3 +116,41 @@ async def test_task_with_requeue(task_func):
         kiq = await task.kiq()
         result = await kiq.wait_result()
         assert result.return_value >= 1
+
+
+class TaskError(Exception):
+    pass
+
+
+async def task_with_error(_: FromDishka[int]) -> None:
+    raise TaskError
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "task_func",
+    [
+        (inject(task_with_error)),
+        (inject(patch_module=True)(task_with_error)),
+    ],
+)
+async def test_task_error_sent_to_finalizer(task_func) -> None:
+    finalized = []
+
+    async def get_int() -> AsyncIterator[int]:
+        finalized.append((yield 1))
+
+    error_provider = Provider(scope=Scope.REQUEST)
+    error_provider.provide(get_int, provides=int)
+    broker = InMemoryBroker().with_result_backend(PickleResultBackend())
+    container = make_async_container(error_provider)
+    setup_dishka(container, broker)
+    await broker.startup()
+    task = broker.task(task_func)
+    result = await (await task.kiq()).wait_result()
+    await broker.shutdown()
+    await container.close()
+
+    assert result.is_err
+    assert len(finalized) == 1
+    assert isinstance(finalized[0], TaskError)

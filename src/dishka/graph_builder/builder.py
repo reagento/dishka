@@ -514,7 +514,6 @@ class GraphBuilder:
     ) -> list[Factory]:
         factories_dict = {f.provides: f for f in factories}
         activator_factories: list[Factory] = []
-        scope_cache: dict[DependencyKey, BaseScope] = {}
         for marker_key, scope in markers:
             found_key, activator = self._find_activator(marker_key)
             if not activator:
@@ -525,10 +524,11 @@ class GraphBuilder:
                 found_key.component,
                 found_key,
             ).replace(provides=marker_key)
+            # The same marker can infer a different scope for each requester.
             activator_scope = self._calc_scope(
                 factory=activator_factory,
                 all_factories=factories_dict,
-                scopes_cache=scope_cache,
+                scopes_cache={},
                 path=[],
                 requester_scope=scope,
             )

@@ -1,6 +1,6 @@
 import itertools
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -24,6 +24,7 @@ from dishka.exceptions import (
     AliasedFactoryNotFoundError,
     CycleDependenciesError,
     GraphMissingFactoryError,
+    InvalidSubfactoryScopeError,
     NoActivatorError,
     UnknownScopeError,
 )
@@ -482,9 +483,9 @@ class GraphBuilder:
     def _collect_markers(
         self,
         factories: Sequence[Factory],
-    ) ->  Collection[tuple[DependencyKey, BaseScope]]:
+    ) -> dict[tuple[DependencyKey, BaseScope], Factory]:
         # use dict to keep stable order
-        processed_markers: dict[tuple[DependencyKey, BaseScope], None] = {}
+        processed_markers: dict[tuple[DependencyKey, BaseScope], Factory] = {}
         for factory in factories:
             for marker in unpack_marker(factory.when_active):
                 key = DependencyKey(marker, factory.when_component)
@@ -494,7 +495,7 @@ class GraphBuilder:
                         self.scopes,
                         factory,
                     )
-                processed_markers[key, factory.scope] = None
+                processed_markers.setdefault((key, factory.scope), factory)
             for subfactory in factory.when_dependencies:
                 for marker in unpack_marker(subfactory.when_override):
                     if subfactory.scope is None:
@@ -504,18 +505,20 @@ class GraphBuilder:
                             subfactory,
                         )
                     key = DependencyKey(marker, factory.when_component)
-                    processed_markers[key, subfactory.scope] = None
+                    processed_markers.setdefault(
+                        (key, subfactory.scope), factory,
+                    )
         return processed_markers
 
     def _get_activator_factories(
         self,
         factories: Sequence[Factory],
-        markers: Collection[tuple[DependencyKey, BaseScope]],
+        markers: dict[tuple[DependencyKey, BaseScope], Factory],
     ) -> list[Factory]:
         factories_dict = {f.provides: f for f in factories}
         activator_factories: list[Factory] = []
         scope_cache: dict[DependencyKey, BaseScope] = {}
-        for marker_key, scope in markers:
+        for (marker_key, scope), requester in markers.items():
             found_key, activator = self._find_activator(marker_key)
             if not activator:
                 # should be also checked before with all factories info
@@ -535,6 +538,8 @@ class GraphBuilder:
             activator_factory = activator_factory.replace(
                 scope=activator_scope,
             )
+            if activator_scope > scope and not self.skip_validation:
+                raise InvalidSubfactoryScopeError(requester, activator_factory)
             activator_factories.append(activator_factory)
         return activator_factories
 

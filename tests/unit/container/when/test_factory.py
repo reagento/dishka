@@ -7,6 +7,7 @@ from dishka.exception_base import InvalidMarkerError
 from dishka.exceptions import (
     ActivatorOverrideError,
     GraphMissingFactoryError,
+    InvalidSubfactoryScopeError,
     NoActivatorError,
     NoFactoryError,
     WhenOverrideConflictError,
@@ -311,3 +312,32 @@ def test_selector_static_evaluation_depends_on_nested_factories(
     else:
         container = make_container(provider)
         assert container.get(bytes) == b"ok"
+
+
+def activator(*, flag: bool) -> bool:
+    return flag
+
+
+def test_when_activator_narrower_scope():
+    provider = Provider()
+    provider.from_context(provides=bool, scope=Scope.REQUEST)
+    provider.provide(lambda: "a", provides=str, scope=Scope.APP)
+    provider.provide(
+        lambda: "b", provides=str, scope=Scope.APP, when=Marker("B"),
+    )
+    provider.activate(activator, Marker("B"))
+
+    with pytest.raises(InvalidSubfactoryScopeError):
+        make_container(provider)
+
+
+def test_when_activator_narrower_scope_skip_validation():
+    provider = Provider()
+    provider.from_context(provides=bool, scope=Scope.REQUEST)
+    provider.provide(lambda: "a", provides=str, scope=Scope.APP)
+    provider.provide(
+        lambda: "b", provides=str, scope=Scope.APP, when=Marker("B"),
+    )
+    provider.activate(activator, Marker("B"))
+
+    make_container(provider, skip_validation=True)

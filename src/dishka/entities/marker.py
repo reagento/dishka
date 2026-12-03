@@ -23,6 +23,8 @@ class BaseMarker:
         return OrMarker(self, other)
 
     def __and__(self, other: "BaseMarker") -> "BaseMarker":
+        if isinstance(other, BoolMarker) and other.value:
+            return self
         if other == self:
             return self
         return AndMarker(self, other)
@@ -134,9 +136,7 @@ def combine_when(
 ) -> BaseMarker | None:
     if provider_when is None:
         return source_when
-    if source_when is None or (
-        isinstance(source_when, BoolMarker) and source_when.value
-    ):
+    if source_when is None:
         return provider_when
     return provider_when & source_when
 

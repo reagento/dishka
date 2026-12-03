@@ -1,5 +1,5 @@
 import inspect
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable
 from typing import Any, TypeGuard
 
 from dishka.dependency_source import (
@@ -38,10 +38,8 @@ def is_dependency_source(
 
 
 def _with_provider_when(
-    source: DependencySource, when: BaseMarker | None,
+    source: DependencySource, when: BaseMarker,
 ) -> DependencySource:
-    if when is None:
-        return source
     if isinstance(source, (Factory, Alias)):
         return source.replace(
             when_active=combine_when(when, source.when_active),
@@ -120,11 +118,9 @@ class Provider(BaseProvider):
 
     def _add_dependency_sources(
             self,
-            sources: Sequence[DependencySource],
-            when: BaseMarker | None = None,
+            sources: Iterable[DependencySource],
     ) -> None:
-        for dependency_source in sources:
-            source = _with_provider_when(dependency_source, when)
+        for source in sources:
             match source:
                 case Activator():
                     self.activators.append(source)
@@ -153,6 +149,20 @@ class Provider(BaseProvider):
                     raise TypeError(  # noqa: TRY003
                         f"Unsupported dependency source type {source}",
                     )
+
+    def _add_instance_dependency_sources(
+            self,
+            composite: CompositeDependencySource,
+    ) -> CompositeDependencySource:
+        when = self.when
+        sources: Iterable[DependencySource] = composite.dependency_sources
+        if when is not None:
+            sources = (
+                _with_provider_when(source, when)
+                for source in composite.dependency_sources
+            )
+        self._add_dependency_sources(sources)
+        return composite
 
     def activate(
         self,
@@ -204,8 +214,7 @@ class Provider(BaseProvider):
             when=when,
             allow_static_evaluation=allow_static_evaluation,
         )
-        self._add_dependency_sources(composite.dependency_sources, self.when)
-        return composite
+        return self._add_instance_dependency_sources(composite)
 
     def provide_all(
             self,
@@ -228,8 +237,7 @@ class Provider(BaseProvider):
             when=when,
             allow_static_evaluation=allow_static_evaluation,
         )
-        self._add_dependency_sources(composite.dependency_sources, self.when)
-        return composite
+        return self._add_instance_dependency_sources(composite)
 
     def alias(
             self,
@@ -249,8 +257,7 @@ class Provider(BaseProvider):
             override=override,
             when=when,
         )
-        self._add_dependency_sources(composite.dependency_sources, self.when)
-        return composite
+        return self._add_instance_dependency_sources(composite)
 
     def decorate(
             self,
@@ -268,8 +275,7 @@ class Provider(BaseProvider):
             when=when,
             allow_static_evaluation=allow_static_evaluation,
         )
-        self._add_dependency_sources(composite.dependency_sources, self.when)
-        return composite
+        return self._add_instance_dependency_sources(composite)
 
     def to_component(self, component: Component) -> ProviderWrapper:
         return ProviderWrapper(component, self)

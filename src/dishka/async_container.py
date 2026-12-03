@@ -353,9 +353,13 @@ class AsyncContainer:
     async def _has(self, marker: CompilationKey) -> bool:
         compiled = self.registry.get_compiled_activation_async(marker)
         if not compiled:
-            if not self.parent_container:
+            parent = self.parent_container
+            if parent is None:
                 return False
-            return await self.parent_container._has(marker)  # noqa: SLF001
+            if parent.lock is None:
+                return await parent._has(marker)  # noqa: SLF001
+            async with parent.lock:
+                return await parent._has(marker)  # noqa: SLF001
 
         return bool(await compiled(
             self._get_unlocked,

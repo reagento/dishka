@@ -251,7 +251,8 @@ class GraphBuilder:
                 factory=old_factory,
                 processed_path=[],
             ):
-                return
+                group_replacement.append(old_factory)
+                continue
 
             decorated_provides = self.moved_objects_tracker.move(provides)
             new_factory = old_factory.replace(

@@ -195,7 +195,9 @@ def wrap_injection(
     auto_injected_func.__annotations__ = new_annotations
     auto_injected_func.__signature__ = Signature(  # type: ignore[attr-defined]
         parameters=new_params,
-        return_annotation=func_signature.return_annotation,
+        return_annotation=hints.get(
+            "return", func_signature.return_annotation,
+        ),
     )
     return cast(Callable[P, T], auto_injected_func)
 

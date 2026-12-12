@@ -1,8 +1,17 @@
+from dataclasses import dataclass
 from typing import NewType
 
 import pytest
 
-from dishka import Marker, Provider, Scope, make_container
+from dishka import (
+    Marker,
+    Provider,
+    Scope,
+    activate,
+    from_context,
+    make_container,
+    provide,
+)
 from dishka.exception_base import InvalidMarkerError
 from dishka.exceptions import (
     ActivatorOverrideError,
@@ -137,6 +146,42 @@ def test_activation_with_param_static_inactive():
     provider.provide(provide_with_dep, provides=str, when=Marker("ZERO"))
     c = make_container(provider, context={int: 1})
     assert c.get(str) == "a"
+
+
+def test_activation_with_parent_scope_context_deps():
+    # Activators with dependencies from parent scopes must receive the
+    # actual objects during static evaluation, not booleans (#785).
+    @dataclass
+    class Env:
+        name: str
+
+    @dataclass
+    class Settings:
+        feature_on: bool
+
+    feature_marker = Marker("feature")
+
+    class P(Provider):
+        env = from_context(provides=Env, scope=Scope.RUNTIME)
+        settings = from_context(provides=Settings, scope=Scope.APP)
+
+        @activate(feature_marker)
+        def feature(self, env: Env, settings: Settings) -> bool:
+            return env.name == "prod" and settings.feature_on
+
+        @provide(scope=Scope.APP)
+        def off(self) -> str:
+            return "off"
+
+        @provide(scope=Scope.APP, when=feature_marker)
+        def on(self) -> str:
+            return "on"
+
+    container = make_container(
+        P(),
+        context={Env: Env("prod"), Settings: Settings(True)},
+    )
+    assert container.get(str) == "on"
 
 
 async def provide_async_str() -> str:

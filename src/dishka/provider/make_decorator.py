@@ -45,10 +45,10 @@ def _decorate(
     for new_source in sources:
         if not isinstance(new_source, Decorator):
             continue
-        factory = decorator.factory
+        factory = new_source.factory
         if (
-            decorator.provides not in factory.kw_dependencies.values()
-            and decorator.provides not in factory.dependencies
+            new_source.provides not in factory.kw_dependencies.values()
+            and new_source.provides not in factory.dependencies
         ):
             raise IndependentDecoratorError(source)
 

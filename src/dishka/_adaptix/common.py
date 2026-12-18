@@ -1,4 +1,5 @@
-from typing import Any, Callable, TypeVar, Union
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 K_contra = TypeVar("K_contra", contravariant=True)
 V_co = TypeVar("V_co", covariant=True)
@@ -14,4 +15,4 @@ TypeHint = Any
 
 VarTuple = tuple[T, ...]
 
-Catchable = Union[type[BaseException], VarTuple[type[BaseException]]]
+Catchable = type[BaseException] | VarTuple[type[BaseException]]

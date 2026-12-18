@@ -431,5 +431,15 @@ class Registry:
             when_override=factory.when_override,
             when_active=factory.when_active,
             when_component=factory.when_component,
-            when_dependencies=factory.when_dependencies,
+            when_dependencies=[
+                self._specialize_generic(
+                    variant,
+                    DependencyKey(
+                        dependency_key.type_hint,
+                        variant.provides.component,
+                        variant.provides.depth,
+                    ),
+                )
+                for variant in factory.when_dependencies
+            ],
         )

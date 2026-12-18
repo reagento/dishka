@@ -2,7 +2,7 @@ from typing import Generic, TypeVar
 
 import pytest
 
-from dishka import Provider, Scope, make_container, provide
+from dishka import Marker, Provider, Scope, activate, make_container, provide
 from dishka.exceptions import GraphMissingFactoryError
 
 T = TypeVar("T")
@@ -257,3 +257,28 @@ def test_provide_partial_generic():
     provider.provide(func_with_t2t)
     container = make_container(provider)
     assert container.get(Multi[A[int], A[bool]]) == (A[bool], int)
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_generic_when_variant_specializes_type_dependency(active):
+    class Repo(Generic[T]):
+        def __init__(self, model: type) -> None:
+            self.model = model
+
+    class P(Provider):
+        scope = Scope.APP
+
+        @activate(Marker("fast"))
+        def is_fast(self) -> bool:
+            return active
+
+        @provide
+        def slow(self, model: type[T]) -> Repo[T]:
+            return Repo(model)
+
+        @provide(when=Marker("fast"))
+        def fast(self, model: type[T]) -> Repo[T]:
+            return Repo(model)
+
+    repo = make_container(P()).get(Repo[int])
+    assert repo.model is int

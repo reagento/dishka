@@ -131,4 +131,5 @@ class Decorator:
             provides=coalesce(provides, self.provides),
             scope=coalesce(scope, self.scope),
             when=coalesce(when, self.when),
+            allow_static_evaluation=self.allow_static_evaluation,
         )

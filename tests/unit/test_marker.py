@@ -1,7 +1,7 @@
 import pytest
 
 from dishka import Has, Marker
-from dishka.entities.marker import BoolMarker, combine_when
+from dishka.entities.marker import BaseMarker, BoolMarker, combine_when
 
 
 class Child(Marker):
@@ -45,6 +45,7 @@ def test_bool():
     assert true != false
     assert ~true == false
     assert true & a == a
+    assert a & true == a
     assert false & a == false
     assert true | a == true
     assert false | a == a
@@ -77,3 +78,12 @@ def test_repr(marker, repr_value):
 def test_combine_when(provider_when, source_when, expected):
     result = combine_when(provider_when, source_when)
     assert result == expected
+
+
+def test_combine_when_preserves_custom_and():
+    class CustomMarker(Marker):
+        def __and__(self, other: BaseMarker) -> BaseMarker:
+            return ~other
+
+    marker = CustomMarker("a")
+    assert combine_when(marker, BoolMarker(True)) == BoolMarker(False)

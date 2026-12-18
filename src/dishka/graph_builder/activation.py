@@ -132,14 +132,14 @@ class ActivationContainer:
             if parent_scope is None:
                 return False
             return self._get(dep, parent_scope)
-        return bool(compiled(
+        return compiled(
             partial(self._get, scope=scope),
             [],
             cache,
             self._get_context(scope),
             self,
             partial(self._has, scope=scope),
-        ))
+        )
 
     def is_active(self, factory: Factory) -> bool:
         marker = factory.provides.as_compilation_key()

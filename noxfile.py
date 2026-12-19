@@ -41,7 +41,7 @@ def python_version_less(*version: int) -> Constraint:
 INTEGRATIONS = [
     IntegrationEnv("aiogram", "330", python_version_less(3, 13)),
     IntegrationEnv("aiogram", "3140", python_version_less(3, 14)),
-    IntegrationEnv("aiogram", "3230"),
+    IntegrationEnv("aiogram", "3230", python_version_less(3, 15)),
     IntegrationEnv("aiogram", "latest"),
     IntegrationEnv("aiogram_dialog", "210", python_version_less(3, 14)),
     IntegrationEnv("aiogram_dialog", "latest"),
@@ -64,7 +64,7 @@ INTEGRATIONS = [
     IntegrationEnv("flask", "latest"),
     IntegrationEnv("grpcio", "1641", python_version_less(3, 13)),
     IntegrationEnv("grpcio", "1680", python_version_less(3, 14)),
-    IntegrationEnv("grpcio", "1751"),
+    IntegrationEnv("grpcio", "1751", python_version_less(3, 15)),
     IntegrationEnv("grpcio", "latest"),
     IntegrationEnv("litestar", "232"),
     IntegrationEnv("litestar", "latest"),

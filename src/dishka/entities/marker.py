@@ -20,11 +20,15 @@ class BaseMarker:
     def __or__(self, other: "BaseMarker") -> "BaseMarker":
         if other == self:
             return self
+        if isinstance(other, BoolMarker):
+            return other | self
         return OrMarker(self, other)
 
     def __and__(self, other: "BaseMarker") -> "BaseMarker":
         if other == self:
             return self
+        if isinstance(other, BoolMarker):
+            return other & self
         return AndMarker(self, other)
 
 

@@ -1,6 +1,14 @@
 import pytest
 
-from dishka import Has, Marker
+from dishka import (
+    Has,
+    Marker,
+    Provider,
+    Scope,
+    activate,
+    make_container,
+    provide,
+)
 from dishka.entities.marker import BoolMarker, combine_when
 
 
@@ -48,6 +56,10 @@ def test_bool():
     assert false & a == false
     assert true | a == true
     assert false | a == a
+    assert a & true == a
+    assert a & false == false
+    assert a | true == true
+    assert a | false == a
 
 
 @pytest.mark.parametrize(
@@ -77,3 +89,33 @@ def test_repr(marker, repr_value):
 def test_combine_when(provider_when, source_when, expected):
     result = combine_when(provider_when, source_when)
     assert result == expected
+
+
+def test_provider_when_with_override_true():
+    active = True
+
+    class BaseProvider(Provider):
+        scope = Scope.APP
+
+        @activate(Marker("a"))
+        def is_a(self) -> bool:
+            return active
+
+        @provide
+        def get_int(self) -> int:
+            return 1
+
+    class OverrideProvider(Provider):
+        scope = Scope.APP
+        when = Marker("a")
+
+        @provide(override=True)
+        def get_int(self) -> int:
+            return 2
+
+    container = make_container(BaseProvider(), OverrideProvider())
+    assert container.get(int) == 2
+
+    active = False
+    container_inactive = make_container(BaseProvider(), OverrideProvider())
+    assert container_inactive.get(int) == 1

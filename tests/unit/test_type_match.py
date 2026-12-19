@@ -41,6 +41,7 @@ class DGeneric(Generic[T5]): ...
 TC = TypeVar("TC", bound=C)
 TCD = TypeVar("TCD", C, D)
 TSubCCD = TypeVar("TSubCCD", "C", SubC, D)
+TNested = TypeVar("TNested", "AGeneric['C']", D)
 
 
 @pytest.mark.parametrize(
@@ -51,6 +52,7 @@ TSubCCD = TypeVar("TSubCCD", "C", SubC, D)
         (TC, SubC, True),
         (TC, D, False),
         (TSubCCD, TCD, True),
+        (TNested, AGeneric[C], True),
         (AGeneric[C], AGeneric[C], True),
         (AGeneric[TC], AGeneric[C], True),
         (AGeneric[TC], AGeneric[SubC], True),
@@ -80,3 +82,9 @@ TSubCCD = TypeVar("TSubCCD", "C", SubC, D)
 )
 def test_is_broader_or_same_type(*, first: T, second: T, match: bool):
     assert is_broader_or_same_type(first, second) == match
+
+
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+def test_forward_ref_constraint_evaluates_without_warnings():
+    assert is_broader_or_same_type(TSubCCD, TCD)
+    assert is_broader_or_same_type(TNested, AGeneric[C])

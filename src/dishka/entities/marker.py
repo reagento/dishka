@@ -23,6 +23,8 @@ class BaseMarker:
         return OrMarker(self, other)
 
     def __and__(self, other: "BaseMarker") -> "BaseMarker":
+        if isinstance(other, BoolMarker) and other.value:
+            return self
         if other == self:
             return self
         return AndMarker(self, other)

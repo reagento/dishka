@@ -1,5 +1,6 @@
-from typing import Any, TypeVar, get_args, get_origin
+from typing import Any, TypeVar, get_origin
 
+from dishka._adaptix.type_tools.fundamentals import get_type_vars
 from dishka.entities.component import Component
 from dishka.entities.key import DependencyKey
 from dishka.entities.marker import BaseMarker, combine_when
@@ -94,18 +95,11 @@ class Decorator:
     ) -> DependencyKey:
         if old_key == self.provides:
             return new_key
-        if get_origin(old_key.type_hint):
-            args = tuple(
-                typevar_replacement.get(t, t)
-                for t in get_args(old_key.type_hint)
-                if isinstance(t, TypeVar)
-            )
-            if not args:
-                return old_key
-            return DependencyKey(
-                old_key.type_hint[args],
-                self.provides.component,
-            )
+        hint = old_key.type_hint
+        if get_origin(hint) and (params := get_type_vars(hint)):
+            args = tuple(typevar_replacement.get(t, t) for t in params)
+            if args != params:
+                return old_key.replace(hint[args])
         return old_key
 
     def __get__(self, instance: Any, owner: Any) -> "Decorator":

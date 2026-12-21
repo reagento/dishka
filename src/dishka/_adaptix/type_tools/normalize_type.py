@@ -28,15 +28,10 @@ from typing import (
 
 from ..common import TypeHint, VarTuple
 from ..feature_requirement import (
-    HAS_PARAM_SPEC,
-    HAS_PY_310,
     HAS_PY_311,
     HAS_SELF_TYPE,
     HAS_TV_SYNTAX,
     HAS_TV_TUPLE,
-    HAS_TYPE_ALIAS,
-    HAS_TYPE_GUARD,
-    HAS_TYPE_UNION_OP,
     HAS_TYPED_DICT_REQUIRED,
     HAS_UNPACK,
 )
@@ -394,7 +389,7 @@ class NormTypeAlias(BaseNormType):
         return hash(self._type_alias)
 
 
-_PARAM_SPEC_MARKER_TYPES = (typing.ParamSpecArgs, typing.ParamSpecKwargs) if HAS_PARAM_SPEC else ()
+_PARAM_SPEC_MARKER_TYPES = (typing.ParamSpecArgs, typing.ParamSpecKwargs)
 
 
 def make_norm_type(
@@ -415,9 +410,7 @@ def make_norm_type(
         return _AnnotatedNormType(args, source=source)
     if isinstance(origin, TypeVar):
         raise TypeError
-    if HAS_PARAM_SPEC and (
-        isinstance(origin, _PARAM_SPEC_MARKER_TYPES) or isinstance(source, _PARAM_SPEC_MARKER_TYPES)
-    ):
+    if isinstance(origin, _PARAM_SPEC_MARKER_TYPES) or isinstance(source, _PARAM_SPEC_MARKER_TYPES):
         raise TypeError
     return _NormType(origin, args, source=source)
 
@@ -556,10 +549,8 @@ class TypeNormalizer:
     MUST_SUBSCRIBED_ORIGINS = [
         ClassVar, Final, Literal,
         Union, Optional, InitVar,
-        Annotated,
+        Annotated, typing.TypeGuard,
     ]
-    if HAS_TYPE_GUARD:
-        MUST_SUBSCRIBED_ORIGINS.append(typing.TypeGuard)
     if HAS_TYPED_DICT_REQUIRED:
         MUST_SUBSCRIBED_ORIGINS.extend([typing.Required, typing.NotRequired])
 
@@ -613,7 +604,7 @@ class TypeNormalizer:
         if isinstance(origin, typing.TypeVarTuple):
             return NormTVTuple(var=origin, source=tp)
 
-    @_aspect_storage.add(condition=HAS_PARAM_SPEC)
+    @_aspect_storage.add
     def _norm_param_spec(self, tp, origin, args):
         if isinstance(tp, typing.ParamSpecArgs):
             return _NormParamSpecArgs(param_spec=self.normalize(origin), source=tp)
@@ -775,9 +766,7 @@ class TypeNormalizer:
             result.append(_create_norm_literal(lit_args))
         return result
 
-    _UNION_ORIGINS: list[Any] = [Union]
-    if HAS_TYPE_UNION_OP:
-        _UNION_ORIGINS.append(types.UnionType)
+    _UNION_ORIGINS: list[Any] = [Union, types.UnionType]
 
     @_aspect_storage.add
     def _norm_union(self, tp, origin, args):
@@ -806,11 +795,7 @@ class TypeNormalizer:
                     source=tp,
                 )
 
-    ALLOWED_ZERO_PARAMS_ORIGINS: set[Any] = {Any, NoReturn}
-    if HAS_TYPE_ALIAS:
-        ALLOWED_ZERO_PARAMS_ORIGINS.add(typing.TypeAlias)
-    if HAS_PY_310:
-        ALLOWED_ZERO_PARAMS_ORIGINS.add(dataclasses.KW_ONLY)
+    ALLOWED_ZERO_PARAMS_ORIGINS: set[Any] = {Any, NoReturn, typing.TypeAlias, dataclasses.KW_ONLY}
     if HAS_PY_311:
         ALLOWED_ZERO_PARAMS_ORIGINS.add(typing.Never)
     if HAS_SELF_TYPE:

@@ -482,6 +482,14 @@ if HAS_PY_311:
         def wrap(cls, self: Self) -> Self:
             return SelfDecorator(self)
 
+        @classmethod
+        def wrap_return_cls(cls, inner: Self) -> "SelfDecorator":
+            return SelfDecorator(inner)
+
+        @classmethod
+        def wrap_param_cls(cls, inner: "SelfDecorator") -> Self:
+            return SelfDecorator(inner)
+
         def __eq__(self, other: object) -> bool:
             return type(self) is type(other) and self.inner == other.inner
 
@@ -489,6 +497,21 @@ if HAS_PY_311:
         p = Provider(scope=Scope.APP)
         p.provide(lambda: SelfDecorator(None), provides=SelfDecorator)
         p.decorate(SelfDecorator.wrap)
+        container = make_container(p)
+        obj = container.get(SelfDecorator)
+        assert obj == SelfDecorator(SelfDecorator(None))
+
+    @pytest.mark.parametrize(
+        "decorator_fn",
+        [
+            SelfDecorator.wrap_return_cls,
+            SelfDecorator.wrap_param_cls,
+        ],
+    )
+    def test_self_mixed_annotations(decorator_fn):
+        p = Provider(scope=Scope.APP)
+        p.provide(lambda: SelfDecorator(None), provides=SelfDecorator)
+        p.decorate(decorator_fn)
         container = make_container(p)
         obj = container.get(SelfDecorator)
         assert obj == SelfDecorator(SelfDecorator(None))

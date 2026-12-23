@@ -80,7 +80,7 @@ from .norm_type import normalize_sources_self
 from .unpack_provides import unpack_factory
 
 _empty = signature(lambda a: 0).parameters["a"].annotation
-_protocol_init = type("_stub_proto", (Protocol,), {}).__init__  # type: ignore[misc, arg-type]
+_protocol_init = type("_stub_proto", (Protocol,), {}).__init__  # type: ignore[misc]
 ProvideSource: TypeAlias = (
     Callable[..., Any]
     | classmethod  # type: ignore[type-arg]

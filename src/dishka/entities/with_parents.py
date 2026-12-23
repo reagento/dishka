@@ -19,9 +19,7 @@ from dishka._adaptix.feature_requirement import (
     HAS_TV_TUPLE,
     HAS_UNPACK,
 )
-from dishka._adaptix.type_tools import (  # type: ignore[attr-defined]
-    normalize_type,
-)
+from dishka._adaptix.type_tools import normalize_type
 from dishka._adaptix.type_tools.basic_utils import (
     get_type_vars_of_parametrized,
     is_generic,

@@ -35,7 +35,7 @@ from typing import (
     overload,
 )
 
-from dishka._adaptix.type_tools.basic_utils import (  # type: ignore[attr-defined]
+from dishka._adaptix.type_tools.basic_utils import (
     get_type_vars,
     is_bare_generic,
     is_protocol,
@@ -108,7 +108,7 @@ def _resolve_init(tp: type) -> Any:
 
 def _get_init_members(tp: type) -> MembersStorage[str, None]:
     real_init = _resolve_init(tp)
-    type_hints = get_all_type_hints(real_init)  # type: ignore[no-untyped-call]
+    type_hints = get_all_type_hints(real_init)
     if "__init__" in tp.__dict__:
         overridden = frozenset(type_hints)
     else:

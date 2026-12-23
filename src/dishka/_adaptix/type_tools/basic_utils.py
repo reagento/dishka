@@ -125,7 +125,7 @@ def get_type_vars_of_parametrized(tp: TypeHint) -> VarTuple[TypeVar]:
 
 if HAS_PY_314:
     def eval_forward_ref(namespace: dict[str, Any], forward_ref: ForwardRef):
-        return forward_ref.evaluate(globals=namespace)
+        return typing.evaluate_forward_ref(forward_ref, globals=namespace, locals=None, _recursive_guard=frozenset())
 elif HAS_PY_313:
     def eval_forward_ref(namespace: dict[str, Any], forward_ref: ForwardRef):
         return forward_ref._evaluate(namespace, None, (), recursive_guard=frozenset())

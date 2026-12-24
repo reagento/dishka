@@ -9,8 +9,11 @@ import pytest
 from dishka import (
     AsyncContainer,
     Container,
+    Has,
+    Marker,
     Provider,
     Scope,
+    activate,
     make_async_container,
     make_container,
     provide,
@@ -86,4 +89,52 @@ async def test_cache_async():
     await t1
     await t2
 
+    int_getter.assert_called_once_with()
+
+
+class Config:
+    pass
+
+
+class ConditionalProvider(Provider):
+    scope = Scope.APP
+    config = provide(Config, when=Marker("enabled"))
+
+    @activate(Marker("enabled"))
+    def enabled(self, value: int) -> bool:
+        return bool(value)
+
+    @provide(scope=Scope.REQUEST, when=Has(Config))
+    def configured(self) -> str:
+        return "configured"
+
+
+def test_parent_activation_uses_app_lock_sync():
+    app_lock = threading.Lock()
+    provider = ConditionalProvider()
+
+    def get_int() -> int:
+        assert app_lock.locked()
+        return 1
+
+    provider.provide(get_int)
+    app = make_container(provider, lock_factory=lambda: app_lock)
+    with app() as request:
+        assert request.get(str) == "configured"
+
+
+@pytest.mark.asyncio
+async def test_parent_activation_shares_app_cache_async():
+    event = asyncio.Event()
+    int_getter = Mock(return_value=123)
+    app = make_async_container(
+        AsyncProvider(event, int_getter), ConditionalProvider(),
+    )
+    async with app() as first, app() as second:
+        requests = asyncio.gather(first.get(str), second.get(str))
+        # Let both requests reach the lock or the factory before releasing it.
+        asyncio.get_running_loop().call_soon(event.set)
+        assert await asyncio.wait_for(requests, 5) == [
+            "configured", "configured",
+        ]
     int_getter.assert_called_once_with()

@@ -281,9 +281,13 @@ class Container:
     def _has(self, marker: CompilationKey) -> bool:
         compiled = self.registry.get_compiled_activation(marker)
         if not compiled:
-            if not self.parent_container:
+            parent = self.parent_container
+            if parent is None:
                 return False
-            return self.parent_container._has(marker)  # noqa: SLF001
+            if parent.lock is None:
+                return parent._has(marker)  # noqa: SLF001
+            with parent.lock:
+                return parent._has(marker)  # noqa: SLF001
         return bool(compiled(
             self._get_unlocked,
             self._exits,

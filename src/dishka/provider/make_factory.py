@@ -1,4 +1,6 @@
+import itertools
 import warnings
+from collections import deque
 from collections.abc import (
     AsyncGenerator,
     AsyncIterable,
@@ -49,13 +51,14 @@ from dishka._adaptix.type_tools.generic_resolver import (
     MembersStorage,
 )
 from dishka.dependency_source import (
+    Alias,
     CompositeDependencySource,
-    DependencySource,
     Factory,
     ensure_composite,
 )
 from dishka.entities.factory_type import FactoryType
 from dishka.entities.key import (
+    DependencyKey,
     dependency_key_to_hint,
     hint_to_dependency_key,
 )
@@ -589,6 +592,15 @@ def make_factory(
         raise NotAFactoryError(source)
 
 
+def _factory_dependencies(factory: Factory) -> Iterable[DependencyKey]:
+    deps = (
+        factory.dependencies[1:]
+        if factory.is_to_bind
+        else factory.dependencies
+    )
+    return itertools.chain(deps, factory.kw_dependencies.values())
+
+
 def _provide(
         *,
         source: ProvideSource | None = None,
@@ -612,30 +624,43 @@ def _provide(
         when=when,
         allow_static_evaluation=allow_static_evaluation,
     )
-    composite.dependency_sources.extend(
-        normalize_sources_self(factory.source, unpack_factory(factory)),
+    new_sources = normalize_sources_self(
+        factory.source, unpack_factory(factory),
     )
+    composite.dependency_sources.extend(new_sources)
     if not recursive:
         return composite
 
-    additional_sources: list[DependencySource] = []
-    for src in composite.dependency_sources:
-        if not isinstance(src, Factory):
-            # we expect Factory and Alias here
-            continue
-        for dependency in src.dependencies:
+    seen: set[DependencyKey] = {
+        src.provides
+        for src in composite.dependency_sources
+        if isinstance(src, (Alias, Factory))
+    }
+    queue = deque(
+        src for src in new_sources if isinstance(src, Factory)
+    )
+    while queue:
+        src = queue.popleft()
+        for dependency in _factory_dependencies(src):
+            if dependency in seen:
+                continue
+            seen.add(dependency)
             additional = _provide(
                 provides=dependency_key_to_hint(dependency),
                 scope=scope,
                 source=dependency.type_hint,
                 cache=cache,
-                is_in_class=is_in_class,
+                is_in_class=False,
                 override=override,
                 when=when,
                 allow_static_evaluation=allow_static_evaluation,
             )
-            additional_sources.extend(additional.dependency_sources)
-    composite.dependency_sources.extend(additional_sources)
+            composite.dependency_sources.extend(additional.dependency_sources)
+            queue.extend(
+                additional_src
+                for additional_src in additional.dependency_sources
+                if isinstance(additional_src, Factory)
+            )
     return composite
 
 

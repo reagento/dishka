@@ -1,4 +1,4 @@
-from typing import Generic, TypeVar
+from typing import Annotated, Generic, TypeVar
 
 import pytest
 
@@ -6,6 +6,7 @@ from dishka import (
     DEFAULT_COMPONENT,
     STRICT_VALIDATION,
     DependencyKey,
+    FromComponent,
     Has,
     Provider,
     Scope,
@@ -303,6 +304,60 @@ def test_generic_multiple_args():
     assert isinstance(a, GenericTwoArgs)
     assert a.value == 42
     assert a.others == [17]
+
+
+def test_generic_decorator_dependency_from_component():
+    class MyProvider(Provider):
+        scope = Scope.APP
+        value = provide(lambda self: GenericA(42), provides=GenericA[int])
+        others = provide(lambda self: [1], provides=list[int])
+
+        @decorate
+        def dec(
+                self,
+                value: GenericA[T],
+                *,
+                others: Annotated[list[T], FromComponent("other")],
+        ) -> GenericA[T]:
+            return GenericA((value.value, others))
+
+    other = Provider(scope=Scope.APP, component="other")
+    other.provide(lambda: [17], provides=list[int])
+
+    container = make_container(MyProvider(), other)
+    assert container.get(GenericA[int]).value == (42, [17])
+
+
+def test_generic_decorator_dependency_with_nested_typevar():
+    class MyProvider(Provider):
+        scope = Scope.APP
+        value = provide(lambda self: GenericA(42), provides=GenericA[int])
+        others = provide(lambda self: [[17]], provides=list[list[int]])
+
+        @decorate
+        def dec(
+                self,
+                value: GenericA[T],
+                others: list[list[T]],
+        ) -> GenericA[T]:
+            return GenericA((value.value, others))
+
+    container = make_container(MyProvider())
+    assert container.get(GenericA[int]).value == (42, [[17]])
+
+
+def test_generic_decorator_dependency_with_repeated_typevar():
+    class MyProvider(Provider):
+        scope = Scope.APP
+        value = provide(lambda self: GenericA(42), provides=GenericA[int])
+        others = provide(lambda self: {1: 17}, provides=dict[int, int])
+
+        @decorate
+        def dec(self, value: GenericA[T], others: dict[T, T]) -> GenericA[T]:
+            return GenericA((value.value, others))
+
+    container = make_container(MyProvider())
+    assert container.get(GenericA[int]).value == (42, {1: 17})
 
 
 def test_decorate_alias():

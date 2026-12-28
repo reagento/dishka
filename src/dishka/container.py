@@ -11,6 +11,7 @@ from dishka.entities.key import (
     CompilationKey,
     DependencyKey,
     compilation_to_dependency_key,
+    normalize_context,
 )
 from dishka.entities.marker import Has, HasContext, Marker
 from dishka.entities.scope import BaseScope, Scope
@@ -67,7 +68,7 @@ class Container:
             parent_getter: Callable[[CompilationKey], Any] | None,
     ) -> None:
         self.registry = registry
-        self._context = context
+        self._context = normalize_context(context)
         self._cache: dict[Any, object] = {}
         self.parent_container = parent_container
 
@@ -331,6 +332,7 @@ def make_container(
         start_scope: BaseScope | None = None,
         validation_settings: ValidationSettings = DEFAULT_VALIDATION,
 ) -> Container:
+    context = normalize_context(context)
     context_provider = make_root_context_provider(providers, context, scopes)
     has_provider = HasProvider()
     builder = GraphBuilder(

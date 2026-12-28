@@ -109,3 +109,23 @@ def hint_to_dependency_key(hint: Any) -> DependencyKey:
     if from_component is None:
         return DependencyKey(args[0], None)
     return DependencyKey(args[0], from_component.component)
+
+
+def normalize_context(
+        context: dict[Any, Any] | None,
+) -> dict[Any, Any] | None:
+    """Drop `Annotated` metadata from context keys, as other hints do."""
+    if not context:
+        return context
+    normalized: dict[Any, Any] = {}
+    changed = False
+    for key, value in context.items():
+        new_key = key
+        if get_origin(key) is Annotated:
+            new_key = dependency_key_to_hint(hint_to_dependency_key(key))
+            changed = changed or new_key != key
+        # an explicit plain key wins over the same key given as Annotated
+        if new_key in normalized and key != new_key:
+            continue
+        normalized[new_key] = value
+    return normalized if changed else context

@@ -13,3 +13,4 @@ type IterableInt = Iterable[Integer]
 type IntStr = Integer | String
 type BytesMemoryView = bytes | memoryview
 type StrNone = String | None
+type AnnotatedUserId = Annotated[int, "user id"]

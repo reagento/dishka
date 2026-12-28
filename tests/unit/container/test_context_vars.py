@@ -1,3 +1,6 @@
+import sys
+from typing import Annotated, TypeAlias
+
 import pytest
 
 from dishka import (
@@ -135,3 +138,86 @@ def test_automatic_context_override():
         validation_settings=STRICT_VALIDATION,
     )
     assert c.get(int) == 1
+
+
+UserId: TypeAlias = Annotated[int, "user id"]
+
+
+class UserIdProvider(Provider):
+    scope = Scope.APP
+
+    user_id = from_context(provides=UserId)
+
+    @provide
+    def get_user(self, user_id: UserId) -> str:
+        return f"user {user_id}"
+
+
+class IntContextProvider(Provider):
+    scope = Scope.APP
+
+    user_id = from_context(provides=int)
+
+    @provide
+    def get_user(self, user_id: int) -> str:
+        return f"user {user_id}"
+
+
+@pytest.mark.parametrize("context_key", [UserId, int])
+def test_annotated_from_context(context_key):
+    container = make_container(UserIdProvider(), context={context_key: 10})
+    assert container.get(str) == "user 10"
+    assert container.get(int) == 10
+    assert container.get(UserId) == 10
+
+
+def test_annotated_context_key_for_plain_from_context():
+    container = make_container(
+        IntContextProvider(), context={UserId: 10},
+    )
+    assert container.get(str) == "user 10"
+    assert container.get(int) == 10
+
+
+def test_plain_context_key_wins_over_annotated():
+    container = make_container(
+        IntContextProvider(), context={UserId: 1, int: 2},
+    )
+    assert container.get(int) == 2
+
+
+def test_annotated_context_in_child_scope():
+    provider = Provider()
+    provider.from_context(provides=UserId, scope=Scope.REQUEST)
+
+    container = make_container(provider)
+    with container({UserId: 10}) as request_container:
+        assert request_container.get(int) == 10
+
+
+@pytest.mark.asyncio
+async def test_annotated_from_context_async():
+    container = make_async_container(UserIdProvider(), context={UserId: 10})
+    assert await container.get(str) == "user 10"
+    assert await container.get(int) == 10
+    await container.close()
+
+
+if sys.version_info >= (3, 12):
+    from .type_alias_type_provider import AnnotatedUserId
+
+    class Pep695Provider(Provider):
+        scope = Scope.APP
+
+        user_id = from_context(provides=AnnotatedUserId)
+
+        @provide
+        def get_user(self, user_id: AnnotatedUserId) -> str:
+            return f"user {user_id}"
+
+    def test_pep695_annotated_alias_from_context():
+        container = make_container(
+            Pep695Provider(), context={AnnotatedUserId: 10},
+        )
+        assert container.get(str) == "user 10"
+        assert container.get(int) == 10

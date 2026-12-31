@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 
+import pytest
+
 from dishka import Marker, Provider, Scope, make_container
+from dishka.provider.make_alias import InvalidMarkerAliasError
 
 
 def test_marker_alias():
@@ -53,3 +56,21 @@ def test_marker_type_alias_component():
 
     c = make_container(provider_x, provider)
     assert c.get(int) == 2
+
+
+@pytest.mark.parametrize(
+    ("source", "provides"),
+    [
+        (int, Marker("A")),
+        (int, MyMarker),
+        (Marker("A"), int),
+        (MyMarker, int),
+        (Marker("A"), MyMarker),
+        (MyMarker, Marker("A")),
+        (MyMarker, Marker),
+    ],
+)
+def test_invalid_marker_alias(source, provides):
+    provider = Provider(scope=Scope.APP)
+    with pytest.raises(InvalidMarkerAliasError):
+        provider.alias(source=source, provides=provides)

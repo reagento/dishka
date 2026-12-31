@@ -43,11 +43,12 @@ def alias(
     if provides is None:
         provides = source
     elif (
-        isinstance(source, type) and
-        issubclass(source, Marker) and
-        source is not provides
+        (
+            (isinstance(source, type) and issubclass(source, Marker)) or
+            (isinstance(provides, type) and issubclass(provides, Marker))
+        ) and source is not provides
     ) or (
-        isinstance(source, Marker) and not isinstance(provides, Marker)
+        isinstance(source, Marker) != isinstance(provides, Marker)
     ):
         raise InvalidMarkerAliasError(source, provides)
 

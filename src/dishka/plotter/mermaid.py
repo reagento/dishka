@@ -64,9 +64,19 @@ class MermaidRenderer(Renderer):
         for dep in node.dependencies:
             dep_node = self.nodes[dep]
             if dep_node.type is NodeType.ALIAS:
-                target = dep_node.dependencies[0]
+                target_node = dep_node
+                visited = {target_node.id}
+                while (
+                    target_node.type is NodeType.ALIAS
+                    and target_node.dependencies
+                ):
+                    next_id = target_node.dependencies[0]
+                    if next_id in visited:
+                        break
+                    visited.add(next_id)
+                    target_node = self.nodes[next_id]
                 res.append(
-                    f"{target} <.. {node.id}: "
+                    f"{target_node.id} <.. {node.id}: "
                     f"🔗 {self._escape(dep_node.name)}",
                 )
             else:
